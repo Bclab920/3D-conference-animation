@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Breast Intervention &amp; Robotic Surgery Workshop — 3D Animation</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.84);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --g1: #3b82f6;
+      --g2: #14b8a6;
+      --g3: #a855f7;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #e8eef5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text);
+      user-select: none;
+    }
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Top Header HUD */
+    .hud-top {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      pointer-events: auto;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.22);
+    }
+    .title-block h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #fff;
+    }
+    .title-block p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .phase-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 12px;
+      font-weight: 600;
+      color: #bae6fd;
+    }
+    .phase-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+
+    /* Live Room Counters */
+    .counters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .counter-chip {
+      display: flex;
+      flex-direction: column;
+      min-width: 88px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .counter-chip .lbl {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .counter-chip .val {
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 2px;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot-main { background: #94a3b8; }
+    .dot-corr { background: #f59e0b; }
+    .dot-g1 { background: var(--g1); }
+    .dot-g2 { background: var(--g2); }
+    .dot-g3 { background: var(--g3); }
+
+    /* Camera Bar */
+    .cam-bar {
+      position: fixed;
+      top: 108px;
+      left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 20;
+    }
+    .cam-btn {
+      background: var(--panel);
+      color: #e2e8f0;
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      backdrop-filter: blur(10px);
+      transition: all 0.16s ease;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .cam-btn:hover { background: rgba(30, 41, 59, 0.96); border-color: rgba(148, 163, 184, 0.5); }
+    .cam-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: #38bdf8;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* Bottom Playback Bar */
+    .hud-bottom {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(860px, calc(100vw - 28px));
+      z-index: 20;
+    }
+    .controls-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: rgba(30, 41, 59, 0.92);
+      color: #fff;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 9px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: rgba(51, 65, 85, 0.95); border-color: rgba(148, 163, 184, 0.55); }
+    .btn.primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+      min-width: 82px;
+    }
+    .btn.primary:hover { background: #1d4ed8; }
+    .slider-wrap {
+      flex: 1;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+      cursor: pointer;
+      height: 5px;
+    }
+    .phase-markers {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .phase-markers span {
+      cursor: pointer;
+      padding: 1px 4px;
+      border-radius: 4px;
+      transition: color 0.15s, background 0.15s;
+    }
+    .phase-markers span:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .speed-group {
+      display: flex;
+      gap: 4px;
+    }
+    .speed-btn {
+      padding: 6px 8px;
+      font-size: 11px;
+      min-width: 36px;
+    }
+    .speed-btn.active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: #38bdf8;
+      color: #bae6fd;
+    }
+
+    /* 3D Floating Labels */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 10;
+    }
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.82);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+      transition: opacity 0.2s;
+    }
+    .label-3d .sub {
+      display: block;
+      font-size: 9.5px;
+      font-weight: 400;
+      color: #cbd5e1;
+      margin-top: 1px;
+    }
+    .label-3d.room1 { border-left: 3px solid var(--g1); }
+    .label-3d.room2 { border-left: 3px solid var(--g2); }
+    .label-3d.room3 { border-left: 3px solid var(--g3); }
+    .label-3d.equip {
+      font-size: 10px;
+      padding: 3px 7px;
+      background: rgba(15, 23, 42, 0.72);
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+    .hint {
+      position: fixed;
+      bottom: 92px;
+      right: 16px;
+      font-size: 11px;
+      color: #334155;
+      background: rgba(255, 255, 255, 0.78);
+      padding: 5px 10px;
+      border-radius: 8px;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    @media (max-width: 760px) {
+      .cam-bar { top: auto; bottom: 110px; left: 10px; flex-direction: row; flex-wrap: wrap; max-width: calc(100vw - 20px); }
+      .counters { display: none; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="labels-layer"></div>
+
+  <div class="hud-top">
+    <div class="card title-block">
+      <h1>Breast Intervention &amp; Robotic Surgery Workshop</h1>
+      <p>30 Participants &rarr; 3 Groups of 10 &rarr; Corridor &rarr; 3 Dedicated Procedure Rooms</p>
+      <div class="phase-pill">
+        <span class="phase-dot"></span>
+        <span id="phase-text">Phase 1: Main Room Briefing (30 Seated)</span>
+      </div>
+    </div>
+
+    <div class="card counters">
+      <div class="counter-chip">
+        <span class="lbl"><span class="dot dot-main"></span>Main Room</span>
+        <span class="val" id="cnt-main">30 / 30</span>
+      </div>
+      <div class="counter-chip">
+        <span class="lbl"><span class="dot dot-corr"></span>Corridor</span>
+        <span class="val" id="cnt-corr">0</span>
+      </div>
+      <div class="counter-chip">
+        <span class="lbl"><span class="dot dot-g1"></span>Rm 1 HIFU</span>
+        <span class="val" id="cnt-r1">0 / 10</span>
+      </div>
+      <div class="counter-chip">
+        <span class="lbl"><span class="dot dot-g2"></span>Rm 2 Cryo</span>
+        <span class="val" id="cnt-r2">0 / 10</span>
+      </div>
+      <div class="counter-chip">
+        <span class="lbl"><span class="dot dot-g3"></span>Rm 3 Xi</span>
+        <span class="val" id="cnt-r3">0 / 10</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cam-bar">
+    <button class="cam-btn active" data-cam="director">🎬 Auto Director</button>
+    <button class="cam-btn" data-cam="overview">🏢 Full Overview</button>
+    <button class="cam-btn" data-cam="main">🎓 Main Room (30)</button>
+    <button class="cam-btn" data-cam="corridor">🚶 Corridor Flow</button>
+    <button class="cam-btn" data-cam="room1"><span class="dot dot-g1"></span> Room 1: HIFU</button>
+    <button class="cam-btn" data-cam="room2"><span class="dot dot-g2"></span> Room 2: Cryotherapy</button>
+    <button class="cam-btn" data-cam="room3"><span class="dot dot-g3"></span> Room 3: da Vinci Xi</button>
+  </div>
+
+  <div class="hint">Drag to orbit &middot; Scroll to zoom &middot; Right-drag to pan</div>
+
+  <div class="hud-bottom card">
+    <div class="controls-row">
+      <button id="btn-play" class="btn primary">⏸ Pause</button>
+      <button id="btn-reset" class="btn">↺ Restart</button>
+
+      <div class="slider-wrap">
+        <input id="timeline" type="range" min="0" max="1000" value="0" />
+        <div class="phase-markers">
+          <span data-jump="0.00">1. Seated (30)</span>
+          <span data-jump="0.22">2. Line Up (3&times;10)</span>
+          <span data-jump="0.50">3. Corridor Exit</span>
+          <span data-jump="0.86">4. Separate Rooms</span>
+        </div>
+      </div>
+
+      <div class="speed-group">
+        <button class="btn speed-btn" data-speed="0.5">0.5&times;</button>
+        <button class="btn speed-btn active" data-speed="1">1&times;</button>
+        <button class="btn speed-btn" data-speed="1.8">1.8&times;</button>
+      </div>
+
+      <button id="btn-labels" class="btn">🏷 Labels: On</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      if (typeof THREE === 'undefined') {
+        document.body.innerHTML = '<div style="padding:32px;color:#0f172a;font-family:sans-serif;"><h2>Three.js could not load</h2><p>Please open this file with an active internet connection so Three.js can load from CDN.</p></div>';
+        return;
+      }
+
+      // =========================================================================
+      // 1. SCENE, RENDERER, CAMERA & LIGHTS
+      // =========================================================================
+      const container = document.getElementById('canvas-wrap');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xe6edf5);
+      scene.fog = new THREE.Fog(0xe6edf5, 58, 125);
+
+      const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 220);
+      camera.position.set(-22, 24, 28);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI * 0.47;
+      controls.minDistance = 6;
+      controls.maxDistance = 68;
+      controls.target.set(-2, 1.2, 0);
+
+      // Lighting
+      const hemi = new THREE.HemisphereLight(0xf8fbff, 0xcbd5e1, 0.78);
+      scene.add(hemi);
+
+      const sun = new THREE.DirectionalLight(0xffffff, 0.92);
+      sun.position.set(16, 36, 20);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 2048;
+      sun.shadow.mapSize.height = 2048;
+      sun.shadow.camera.near = 5;
+      sun.shadow.camera.far = 95;
+      const d = 28;
+      sun.shadow.camera.left = -d;
+      sun.shadow.camera.right = d;
+      sun.shadow.camera.top = d;
+      sun.shadow.camera.bottom = -d;
+      sun.shadow.bias = -0.0005;
+      scene.add(sun);
+
+      const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.35);
+      fillLight.position.set(-24, 18, -18);
+      scene.add(fillLight);
+
+      // =========================================================================
+      // 2. MATERIALS & HELPERS
+      // =========================================================================
+      const GROUP_COLORS = [0x3b82f6, 0x14b8a6, 0xa855f7]; // Blue, Teal, Purple
+      const mats = {
+        ground: new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.92 }),
+        mainFloor: new THREE.MeshStandardMaterial({ color: 0xf1ece4, roughness: 0.82 }),
+        corrFloor: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.75 }),
+        roomFloor: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 }),
+        wall: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 }),
+        wallTrim: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 }),
+        glass: new THREE.MeshPhysicalMaterial({
+          color: 0xbae6fd,
+          transparent: true,
+          opacity: 0.26,
+          roughness: 0.12,
+          metalness: 0.05
+        }),
+        metal: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.3 }),
+        darkMetal: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 }),
+        whiteEquip: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.08 }),
+        blueAccent: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35 }),
+        tealAccent: new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.35 }),
+        purpleAccent: new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.35 }),
+        drape: new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.8 }),
+        skin: new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 }),
+        dummySkin: new THREE.MeshStandardMaterial({ color: 0xe8be9e, roughness: 0.5 }),
+        wood: new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: 0.7 }),
+        screenBg: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.1 })
+      };
+
+      function box(w, h, d, mat, x, y, z, cast = true, recv = true) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z);
+        m.castShadow = cast;
+        m.receiveShadow = recv;
+        return m;
+      }
+
+      function cyl(rt, rb, h, seg, mat, x, y, z, cast = true) {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+        m.position.set(x, y, z);
+        m.castShadow = cast;
+        m.receiveShadow = true;
+        return m;
+      }
+
+      // Dynamic Canvas Texture for Lecture Screen
+      function makeLectureScreenTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 512, 256);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(16, 16, 480, 224);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText('BREAST INTERVENTION WORKSHOP', 36, 62);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '16px sans-serif';
+        ctx.fillText('30 Participants  •  3 Hands-On Stations (10 / Room)', 36, 94);
+
+        const stations = [
+          { x: 36, col: '#3b82f6', t: 'Room 1: HIFU', s: 'Fibroadenoma + USG' },
+          { x: 186, col: '#14b8a6', t: 'Room 2: Cryo', s: 'CA Ablation + USG' },
+          { x: 336, col: '#a855f7', t: 'Room 3: Xi Robot', s: 'da Vinci Xi Surgery' }
+        ];
+        stations.forEach(st => {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(st.x, 120, 140, 96);
+          ctx.fillStyle = st.col;
+          ctx.fillRect(st.x, 120, 140, 8);
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 14px sans-serif';
+          ctx.fillText(st.t, st.x + 10, 154);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '12px sans-serif';
+          ctx.fillText(st.s, st.x + 10, 180);
+          ctx.fillStyle = st.col;
+          ctx.fillText('10 Participants', st.x + 10, 202);
+        });
+        const tex = new THREE.CanvasTexture(c);
+        return tex;
+      }
+
+      // Live Animated Ultrasound (USG) Screen Texture
+      const usgCanvas = document.createElement('canvas');
+      usgCanvas.width = 256;
+      usgCanvas.height = 192;
+      const usgCtx = usgCanvas.getContext('2d');
+      const usgTexture = new THREE.CanvasTexture(usgCanvas);
+
+      function updateUsgScreen(t) {
+        const ctx = usgCtx;
+        ctx.fillStyle = '#050811';
+        ctx.fillRect(0, 0, 256, 192);
+
+        // Sector fan
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(128, 18);
+        ctx.arc(128, 18, 155, Math.PI * 0.27, Math.PI * 0.73);
+        ctx.closePath();
+        ctx.clip();
+
+        const grad = ctx.createRadialGradient(128, 18, 10, 128, 18, 155);
+        grad.addColorStop(0, '#334155');
+        grad.addColorStop(0.5, '#1e293b');
+        grad.addColorStop(1, '#090d16');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 192);
+
+        // Tissue strata lines
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.22)';
+        ctx.lineWidth = 2;
+        for (let r = 45; r <= 145; r += 22) {
+          ctx.beginPath();
+          ctx.arc(128, 18, r, Math.PI * 0.28, Math.PI * 0.72);
+          ctx.stroke();
+        }
+
+        // Hypoechoic lesion target
+        const pulse = 1 + Math.sin(t * 4) * 0.08;
+        ctx.fillStyle = '#020617';
+        ctx.beginPath();
+        ctx.ellipse(128, 98, 24 * pulse, 15 * pulse, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Sweep beam
+        const ang = Math.PI * 0.5 + Math.sin(t * 2.4) * 0.36;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(128, 18);
+        ctx.lineTo(128 + Math.cos(ang) * 150, 18 + Math.sin(ang) * 150);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 11px monospace';
+        ctx.fillText('USG B-MODE 12MHz', 10, 16);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('DEPTH 4.5cm', 172, 16);
+        usgTexture.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 3. ARCHITECTURAL FLOORPLAN (MAIN ROOM + CORRIDOR + 3 SEPARATE ROOMS)
+      // =========================================================================
+      const archGroup = new THREE.Group();
+      scene.add(archGroup);
+
+      // Ground plane
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), mats.ground);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.05;
+      ground.receiveShadow = true;
+      archGroup.add(ground);
+
+      // Floors
+      // Main Room: x in [-21, -2], z in [-11, +11]
+      archGroup.add(box(19, 0.1, 22, mats.mainFloor, -11.5, 0, 0, false, true));
+      // Corridor: x in [-2, +4], z in [-13.5, +13.5]
+      archGroup.add(box(6, 0.1, 27, mats.corrFloor, 1, 0, 0, false, true));
+      // Room 1 (HIFU): x in [+4, +17], z in [-13.5, -4.5]
+      archGroup.add(box(13, 0.1, 9, mats.roomFloor, 10.5, 0, -9, false, true));
+      // Room 2 (Cryo): x in [+4, +17], z in [-4.5, +4.5]
+      archGroup.add(box(13, 0.1, 9, mats.roomFloor, 10.5, 0, 0, false, true));
+      // Room 3 (da Vinci Xi): x in [+4, +17], z in [+4.5, +13.5]
+      archGroup.add(box(13, 0.1, 9, mats.roomFloor, 10.5, 0, 9, false, true));
+
+      // Color-coded accent floor strips inside the 3 rooms
+      archGroup.add(box(12.6, 0.02, 0.25, mats.blueAccent, 10.5, 0.055, -13.1, false, true));
+      archGroup.add(box(12.6, 0.02, 0.25, mats.tealAccent, 10.5, 0.055, -4.1, false, true));
+      archGroup.add(box(12.6, 0.02, 0.25, mats.purpleAccent, 10.5, 0.055, 13.1, false, true));
+
+      // Floor Wayfinding Guide Lines in Corridor & Main Room Queue Area
+      function addFloorLine(points, color) {
+        const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.65 });
+        for (let i = 0; i < points.length - 1; i++) {
+          const a = points[i], b = points[i + 1];
+          const dx = b[0] - a[0], dz = b[1] - a[1];
+          const len = Math.hypot(dx, dz);
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(len + 0.14, 0.16), mat);
+          m.rotation.x = -Math.PI / 2;
+          m.rotation.z = -Math.atan2(dz, dx);
+          m.position.set((a[0] + b[0]) / 2, 0.062, (a[1] + b[1]) / 2);
+          archGroup.add(m);
+        }
+      }
+      addFloorLine([[-10.4, -2.2], [-2.0, -2.2], [0.2, -2.2], [0.2, -9.0], [5.2, -9.0]], GROUP_COLORS[0]);
+      addFloorLine([[-10.4, 0.0], [5.2, 0.0]], GROUP_COLORS[1]);
+      addFloorLine([[-10.4, 2.2], [-2.0, 2.2], [0.2, 2.2], [0.2, 9.0], [5.2, 9.0]], GROUP_COLORS[2]);
+
+      // Cutaway Walls (height 2.8m so interiors remain visible from above)
+      const WH = 2.8;
+      const WT = 0.22;
+      function wall(w, d, x, z, h = WH, mat = mats.wall) {
+        const m = box(w, h, d, mat, x, h / 2 + 0.05, z, true, true);
+        archGroup.add(m);
+        return m;
+      }
+
+      // Main Room Perimeter
+      wall(WT, 22, -21, 0);        // West wall
+      wall(19, WT, -11.5, -11);    // North wall
+      wall(19, WT, -11.5, 11);     // South wall
+      // Main Room East Wall (x = -2) with wide 6.4m doorway at z in [-3.2, +3.2]
+      wall(WT, 7.8, -2, -7.1);
+      wall(WT, 7.8, -2, 7.1);
+      // Overhead door lintel for Main Room exit
+      archGroup.add(box(0.28, 0.35, 6.4, mats.wallTrim, -2, WH - 0.12, 0));
+
+      // Corridor North & South End Walls
+      wall(6, WT, 1, -13.5);
+      wall(6, WT, 1, 13.5);
+      // Corridor West stub walls connecting to Main Room
+      wall(WT, 2.5, -2, -12.25);
+      wall(WT, 2.5, -2, 12.25);
+
+      // Corridor East Wall (x = +4) with 3 doorways (width 2.4m each) at z = -9, 0, +9
+      // Segments between doorways:
+      wall(WT, 3.3, 4, -11.85);   // -13.5 to -10.2
+      wall(WT, 6.6, 4, -4.5);     // -7.8 to -1.2
+      wall(WT, 6.6, 4, 4.5);      // +1.2 to +7.8
+      wall(WT, 3.3, 4, 11.85);    // +10.2 to +13.5
+
+      // Glass clerestory & color-coded door headers for the 3 rooms
+      [
+        { z: -9, mat: mats.blueAccent },
+        { z: 0, mat: mats.tealAccent },
+        { z: 9, mat: mats.purpleAccent }
+      ].forEach(r => {
+        archGroup.add(box(0.28, 0.35, 2.4, r.mat, 4, WH - 0.12, r.z));
+      });
+
+      // Outer East Wall & Room Dividers
+      wall(WT, 27, 17, 0);        // East outer wall
+      wall(13, WT, 10.5, -13.5);  // Room 1 North wall
+      wall(13, WT, 10.5, -4.5);   // Divider Room 1 / Room 2
+      wall(13, WT, 10.5, 4.5);    // Divider Room 2 / Room 3
+      wall(13, WT, 10.5, 13.5);   // Room 3 South wall
+
+      // =========================================================================
+      // 4. MAIN WORKSHOP ROOM FURNITURE (SCREEN, PODIUM, 30 CHAIRS)
+      // =========================================================================
+      // Projection Screen on West wall
+      const screenTex = makeLectureScreenTexture();
+      const screenMat = new THREE.MeshStandardMaterial({ map: screenTex, roughness: 0.35, emissive: 0x111827, emissiveIntensity: 0.25 });
+      archGroup.add(box(0.12, 2.2, 5.4, mats.darkMetal, -20.8, 1.85, 0));
+      archGroup.add(box(0.06, 2.0, 5.1, screenMat, -20.72, 1.85, 0));
+
+      // Presenter Podium
+      archGroup.add(box(0.75, 1.1, 1.1, mats.wood, -19.4, 0.6, -2.2));
+      archGroup.add(box(0.85, 0.08, 1.2, mats.darkMetal, -19.4, 1.18, -2.2));
+
+      // 30 Chairs (5 rows x 6 columns)
+      const SEAT_ROWS = [-17.4, -15.8, -14.2, -12.6, -11.0];
+      const SEAT_COLS = [-7.2, -4.6, -1.5, 1.5, 4.6, 7.2];
+      const seats = [];
+
+      function buildChair(x, z, groupIdx) {
+        const g = new THREE.Group();
+        g.position.set(x, 0.05, z);
+        const seatColor = new THREE.MeshStandardMaterial({ color: GROUP_COLORS[groupIdx], roughness: 0.65 });
+        // Seat cushion
+        g.add(box(0.48, 0.07, 0.48, seatColor, 0, 0.44, 0));
+        // Backrest (on +x side so chair faces -x toward screen)
+        g.add(box(0.07, 0.48, 0.46, seatColor, 0.22, 0.72, 0));
+        // Legs
+        [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(([lx, lz]) => {
+          g.add(cyl(0.022, 0.022, 0.44, 6, mats.darkMetal, lx, 0.22, lz));
+        });
+        archGroup.add(g);
+      }
+
+      // Assign seats by group: Cols 0-1 -> Group 0 (Blue), Cols 2-3 -> Group 1 (Teal), Cols 4-5 -> Group 2 (Purple)
+      for (let gIdx = 0; gIdx < 3; gIdx++) {
+        for (let r = 0; r < 5; r++) {
+          for (let cLocal = 0; cLocal < 2; cLocal++) {
+            const c = gIdx * 2 + cLocal;
+            const sx = SEAT_ROWS[r];
+            const sz = SEAT_COLS[c];
+            buildChair(sx, sz, gIdx);
+            seats.push({ x: sx, z: sz, group: gIdx, row: r, col: c });
+          }
+        }
+      }
+
+      // =========================================================================
+      // 5. CLINICAL EQUIPMENT MODELS (ROOMS 1, 2, 3)
+      // =========================================================================
+
+      // Reusable Procedure Table + Supine Breast Dummy Model (Torso Manikin)
+      function buildProcedureTableWithDummy(x, z, drapeMat, showTargetColor) {
+        const grp = new THREE.Group();
+        grp.position.set(x, 0.05, z);
+
+        // Pedestal base
+        grp.add(box(1.1, 0.12, 0.75, mats.darkMetal, 0, 0.06, 0));
+        grp.add(cyl(0.18, 0.22, 0.68, 14, mats.metal, 0, 0.42, 0));
+        // Tabletop mattress
+        grp.add(box(2.15, 0.14, 0.82, mats.whiteEquip, 0, 0.80, 0));
+        // Surgical/clinical sheet
+        grp.add(box(1.45, 0.04, 0.84, drapeMat, -0.28, 0.88, 0));
+        // Pillow
+        grp.add(box(0.32, 0.12, 0.52, mats.whiteEquip, 0.86, 0.92, 0));
+
+        // Dummy Model (Medical Torso & Head Manikin)
+        const dummy = new THREE.Group();
+        // Head
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), mats.dummySkin);
+        head.position.set(0.84, 1.04, 0);
+        head.castShadow = true;
+        dummy.add(head);
+        // Neck
+        const neck = cyl(0.06, 0.07, 0.14, 10, mats.dummySkin, 0.68, 0.99, 0);
+        neck.rotation.z = Math.PI / 2;
+        dummy.add(neck);
+        // Upper Torso
+        const torso = box(0.72, 0.22, 0.46, mats.dummySkin, 0.26, 0.98, 0);
+        dummy.add(torso);
+        // Anatomical Breast Phantom Mounds (paired hemispheres on anterior chest)
+        [-0.11, 0.11].forEach((bz, idx) => {
+          const b = new THREE.Mesh(
+            new THREE.SphereGeometry(0.105, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+            mats.dummySkin
+          );
+          b.position.set(0.32, 1.07, bz);
+          b.castShadow = true;
+          dummy.add(b);
+          // Highlight target lesion marker on left breast phantom
+          if (idx === 0 && showTargetColor) {
+            const marker = new THREE.Mesh(
+              new THREE.SphereGeometry(0.028, 12, 12),
+              new THREE.MeshBasicMaterial({ color: showTargetColor })
+            );
+            marker.position.set(0.32, 1.155, bz);
+            dummy.add(marker);
+          }
+        });
+        // Lower draped torso/legs silhouette
+        dummy.add(box(0.85, 0.18, 0.42, drapeMat, -0.52, 0.96, 0));
+        grp.add(dummy);
+
+        scene.add(grp);
+        return grp;
+      }
+
+      // Reusable USG (Ultrasound) Machine
+      function buildUsgMachine(x, z, rotY) {
+        const g = new THREE.Group();
+        g.position.set(x, 0.05, z);
+        g.rotation.y = rotY;
+
+        // Wheeled base
+        g.add(box(0.62, 0.10, 0.66, mats.darkMetal, 0, 0.08, 0));
+        // Main cart column
+        g.add(box(0.46, 0.85, 0.48, mats.whiteEquip, 0, 0.55, 0));
+        // Keyboard / trackball console deck
+        g.add(box(0.58, 0.12, 0.54, mats.wallTrim, 0, 0.98, 0.08));
+        g.add(box(0.42, 0.04, 0.26, mats.darkMetal, 0, 1.05, 0.14));
+        // Articulated monitor arm & screen
+        g.add(cyl(0.035, 0.04, 0.42, 10, mats.metal, 0, 1.24, -0.10));
+        g.add(box(0.62, 0.44, 0.06, mats.darkMetal, 0, 1.50, -0.06));
+        const scrMat = new THREE.MeshBasicMaterial({ map: usgTexture });
+        g.add(box(0.56, 0.38, 0.02, scrMat, 0, 1.50, -0.025, false, false));
+        // Transducer probes on side holder
+        g.add(cyl(0.025, 0.02, 0.18, 8, mats.blueAccent, 0.30, 1.04, 0.12));
+        g.add(cyl(0.025, 0.02, 0.18, 8, mats.tealAccent, 0.30, 1.04, 0.02));
+
+        scene.add(g);
+        return g;
+      }
+
+      // --- ROOM 1: HIFU MACHINE + DUMMY MODEL + USG MACHINE ---
+      buildProcedureTableWithDummy(11.4, -9.0, mats.drape, 0x3b82f6);
+      buildUsgMachine(13.6, -10.3, -Math.PI * 0.25);
+
+      const hifuGroup = new THREE.Group();
+      hifuGroup.position.set(11.6, 0.05, -10.55);
+      // Clinical HIFU Console (inspired by breast HIFU Echopulse unit)
+      hifuGroup.add(box(0.82, 1.15, 0.72, mats.whiteEquip, 0, 0.62, 0));
+      hifuGroup.add(box(0.84, 0.14, 0.74, mats.blueAccent, 0, 0.10, 0));
+      // Angled Touchscreen Display
+      const hifuScr = box(0.62, 0.42, 0.06, mats.darkMetal, -0.15, 1.38, -0.10);
+      hifuScr.rotation.x = -0.22;
+      hifuGroup.add(hifuScr);
+      const hifuGlow = box(0.54, 0.34, 0.02, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), -0.15, 1.38, -0.065, false, false);
+      hifuGlow.rotation.x = -0.22;
+      hifuGroup.add(hifuGlow);
+      // Articulated Overhead Robotic Arm extending over the Dummy Breast
+      hifuGroup.add(cyl(0.07, 0.08, 0.85, 12, mats.metal, 0.18, 1.48, 0.05));
+      const hifuBoom = box(0.14, 0.14, 1.55, mats.whiteEquip, 0.14, 1.88, 0.78);
+      hifuGroup.add(hifuBoom);
+      // Vertical treatment head dropping down to breast phantom
+      hifuGroup.add(cyl(0.06, 0.06, 0.48, 12, mats.metal, 0.12, 1.60, 1.44));
+      hifuGroup.add(cyl(0.15, 0.12, 0.18, 16, mats.blueAccent, 0.12, 1.35, 1.44));
+      // Animated Focused Ultrasound Acoustic Cone
+      const hifuConeMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide
+      });
+      const hifuCone = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.22, 16, 1, true), hifuConeMat);
+      hifuCone.rotation.x = Math.PI;
+      hifuCone.position.set(0.12, 1.18, 1.44);
+      hifuGroup.add(hifuCone);
+      scene.add(hifuGroup);
+
+      // --- ROOM 2: CRYOTHERAPY MACHINE + DUMMY MODEL + USG MACHINE ---
+      buildProcedureTableWithDummy(11.4, 0.0, mats.tealAccent, 0x22d3ee);
+      buildUsgMachine(13.6, -1.3, -Math.PI * 0.25);
+
+      const cryoGroup = new THREE.Group();
+      cryoGroup.position.set(11.6, 0.05, -1.55);
+      // Cryotherapy Main Console Cart
+      cryoGroup.add(box(0.70, 1.18, 0.65, mats.whiteEquip, 0, 0.62, 0));
+      cryoGroup.add(box(0.72, 0.14, 0.67, mats.tealAccent, 0, 0.10, 0));
+      // Console Touchscreen
+      const cryoScr = box(0.56, 0.38, 0.06, mats.darkMetal, 0, 1.42, -0.05);
+      cryoScr.rotation.x = -0.25;
+      cryoGroup.add(cryoScr);
+      const cryoScrGlow = box(0.48, 0.30, 0.02, new THREE.MeshBasicMaterial({ color: 0x2dd4bf }), 0, 1.42, -0.015, false, false);
+      cryoScrGlow.rotation.x = -0.25;
+      cryoGroup.add(cryoScrGlow);
+      // Liquid Nitrogen / Argon Gas Cylinder Tank mounted beside console
+      cryoGroup.add(cyl(0.16, 0.16, 1.05, 16, mats.tealAccent, -0.52, 0.56, -0.05));
+      cryoGroup.add(cyl(0.05, 0.14, 0.14, 14, mats.metal, -0.52, 1.14, -0.05));
+      // Pressure gauge top
+      cryoGroup.add(cyl(0.05, 0.05, 0.04, 12, mats.whiteEquip, -0.52, 1.24, -0.05));
+      // Flexible insulated cryo-arm & Cryoprobe Needle targeting breast phantom
+      const cryoTube = new THREE.Mesh(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0.12, 1.05, 0.25),
+            new THREE.Vector3(0.16, 1.42, 0.85),
+            new THREE.Vector3(0.12, 1.28, 1.42)
+          ]),
+          20, 0.022, 8, false
+        ),
+        mats.darkMetal
+      );
+      cryoGroup.add(cryoTube);
+      // Cryoprobe needle handle + frost iceball glow
+      const probe = cyl(0.018, 0.008, 0.26, 10, mats.metal, 0.12, 1.22, 1.43);
+      probe.rotation.x = 0.22;
+      cryoGroup.add(probe);
+      const iceBallMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.6 });
+      const iceBall = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 14), iceBallMat);
+      iceBall.position.set(0.12, 1.14, 1.44);
+      cryoGroup.add(iceBall);
+      scene.add(cryoGroup);
+
+      // --- ROOM 3: DA VINCI XI ROBOT + DUMMY MODEL ---
+      buildProcedureTableWithDummy(11.6, 9.0, mats.purpleAccent, 0xc084fc);
+
+      const dvGroup = new THREE.Group();
+      dvGroup.position.set(11.8, 0.05, 10.9);
+      // Patient Cart Base (iconic wheeled base)
+      dvGroup.add(box(1.15, 0.22, 1.15, mats.whiteEquip, 0, 0.12, 0));
+      dvGroup.add(box(1.18, 0.08, 1.18, mats.purpleAccent, 0, 0.05, 0));
+      // Tall Vertical Column
+      dvGroup.add(box(0.46, 2.25, 0.48, mats.whiteEquip, 0, 1.28, 0.18));
+      dvGroup.add(box(0.48, 2.25, 0.08, mats.darkMetal, 0, 1.28, -0.08));
+      // Overhead Rotating Boom extending over operating table
+      dvGroup.add(box(0.44, 0.24, 2.05, mats.whiteEquip, 0, 2.34, -0.78));
+      // Central Boom Turret Hub directly over dummy torso
+      const boomHub = cyl(0.32, 0.26, 0.26, 16, mats.metal, 0, 2.20, -1.70);
+      dvGroup.add(boomHub);
+
+      // 4 Articulated da Vinci Xi Robotic Arms
+      const dvArms = [];
+      const armAngles = [-0.85, -0.28, 0.28, 0.85];
+      armAngles.forEach((ang, idx) => {
+        const armRoot = new THREE.Group();
+        armRoot.position.set(Math.sin(ang) * 0.26, 2.12, -1.70 + Math.cos(ang) * 0.16);
+        // Upper shoulder link
+        const upper = box(0.08, 0.56, 0.09, mats.whiteEquip, Math.sin(ang) * 0.18, -0.26, 0);
+        upper.rotation.z = Math.sin(ang) * 0.55;
+        armRoot.add(upper);
+        // Elbow joint
+        armRoot.add(cyl(0.06, 0.06, 0.12, 10, mats.purpleAccent, Math.sin(ang) * 0.34, -0.52, 0));
+        // Lower forearm + cannula instrument converging on breast surgical field
+        const lower = cyl(0.022, 0.012, 0.72, 10, mats.metal, Math.sin(ang) * 0.18, -0.82, -0.06);
+        lower.rotation.z = -Math.sin(ang) * 0.42;
+        armRoot.add(lower);
+
+        dvGroup.add(armRoot);
+        dvArms.push({ root: armRoot, baseAngle: ang, idx: idx });
+      });
+      scene.add(dvGroup);
+
+      // da Vinci Xi Surgeon Console (in Room 3 corner)
+      const consoleGrp = new THREE.Group();
+      consoleGrp.position.set(15.1, 0.05, 6.7);
+      consoleGrp.rotation.y = -Math.PI * 0.72;
+      consoleGrp.add(box(0.95, 1.05, 0.92, mats.whiteEquip, 0, 0.54, 0));
+      // Hooded stereo viewer top
+      consoleGrp.add(box(0.88, 0.55, 0.65, mats.darkMetal, 0, 1.32, -0.10));
+      consoleGrp.add(box(0.92, 0.14, 0.75, mats.whiteEquip, 0, 1.62, -0.08));
+      // Ergonomic armrest bar
+      consoleGrp.add(box(0.92, 0.08, 0.22, mats.purpleAccent, 0, 0.92, 0.42));
+      // Surgeon stool
+      consoleGrp.add(cyl(0.22, 0.22, 0.08, 14, mats.darkMetal, 0, 0.54, 0.86));
+      consoleGrp.add(cyl(0.04, 0.04, 0.50, 8, mats.metal, 0, 0.28, 0.86));
+      scene.add(consoleGrp);
+
+      // da Vinci Xi Vision Cart (equipment tower in Room 3)
+      const visionGrp = new THREE.Group();
+      visionGrp.position.set(14.9, 0.05, 11.4);
+      visionGrp.rotation.y = -Math.PI * 0.25;
+      visionGrp.add(box(0.68, 1.55, 0.62, mats.whiteEquip, 0, 0.78, 0));
+      visionGrp.add(box(0.60, 0.36, 0.06, mats.darkMetal, 0, 1.72, 0));
+      visionGrp.add(box(0.54, 0.30, 0.02, new THREE.MeshBasicMaterial({ color: 0xc084fc }), 0, 1.72, 0.035, false, false));
+      scene.add(visionGrp);
+
+      // =========================================================================
+      // 6. PRESENTER + 30 ANIMATED PARTICIPANTS
+      // =========================================================================
+      const HAIR_COLORS = [0x1e1b18, 0x3b2f2f, 0x5a3e28, 0x2c2c34, 0x6b4c35];
+      const SKIN_TONES = [0xf5d0b5, 0xe8be9e, 0xd4a373, 0xf1c27d, 0xc68642];
+      const COAT_COLORS = [0xf8fafc, 0xe2e8f0, 0xdbeafe, 0xe0f2fe, 0xf1f5f9];
+
+      function createPerson(groupIdx, seed, isInstructor = false) {
+        const root = new THREE.Group();
+        const body = new THREE.Group();
+        root.add(body);
+
+        const skinMat = new THREE.MeshStandardMaterial({ color: SKIN_TONES[seed % SKIN_TONES.length], roughness: 0.65 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: HAIR_COLORS[(seed * 3) % HAIR_COLORS.length], roughness: 0.8 });
+        const topColor = isInstructor ? 0x1e293b : COAT_COLORS[seed % COAT_COLORS.length];
+        const topMat = new THREE.MeshStandardMaterial({ color: topColor, roughness: 0.65 });
+        const badgeMat = new THREE.MeshStandardMaterial({
+          color: isInstructor ? 0xf59e0b : GROUP_COLORS[groupIdx],
+          roughness: 0.4
+        });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78 });
+
+        // Legs (pivoted at hip y = 0.76)
+        const legL = new THREE.Group();
+        legL.position.set(-0.09, 0.76, 0);
+        legL.add(box(0.11, 0.72, 0.12, pantsMat, 0, -0.36, 0));
+        body.add(legL);
+
+        const legR = new THREE.Group();
+        legR.position.set(0.09, 0.76, 0);
+        legR.add(box(0.11, 0.72, 0.12, pantsMat, 0, -0.36, 0));
+        body.add(legR);
+
+        // Torso
+        body.add(box(0.36, 0.56, 0.22, topMat, 0, 1.04, 0));
+        // Group Color Lanyard / Shoulder Collar Accent (makes the 3 groups unmistakably distinct!)
+        body.add(box(0.38, 0.11, 0.24, badgeMat, 0, 1.26, 0));
+        body.add(box(0.07, 0.22, 0.03, badgeMat, 0, 1.11, 0.12));
+
+        // Arms (pivoted at shoulder y = 1.24)
+        const armL = new THREE.Group();
+        armL.position.set(-0.23, 1.24, 0);
+        armL.add(box(0.09, 0.48, 0.10, topMat, 0, -0.22, 0));
+        body.add(armL);
+
+        const armR = new THREE.Group();
+        armR.position.set(0.23, 1.24, 0);
+        armR.add(box(0.09, 0.48, 0.10, topMat, 0, -0.22, 0));
+        body.add(armR);
+
+        // Head + Hair Cap
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 14), skinMat);
+        head.position.set(0, 1.48, 0);
+        head.castShadow = true;
+        body.add(head);
+
+        const hair = new THREE.Mesh(
+          new THREE.SphereGeometry(0.152, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          hairMat
+        );
+        hair.position.set(0, 1.50, -0.01);
+        body.add(hair);
+
+        scene.add(root);
+        return { root, body, legL, legR, armL, armR, group: groupIdx };
+      }
+
+      // Instructor at podium
+      const instructor = createPerson(0, 2, true);
+      instructor.root.position.set(-19.4, 0.05, -1.1);
+      instructor.root.rotation.y = Math.PI / 2;
+
+      // Room observation arcs (10 neatly spaced standing positions per room facing the equipment)
+      function buildRoomObservationSpots(centerX, centerZ, roomIdx) {
+        const spots = [];
+        // 6 along south/front arc + 4 along west/side arc inside the room, clear of table & equipment
+        if (roomIdx === 0) { // Room 1 (z in [-13.5, -4.5], table at 11.4, -9.0)
+          const pts = [
+            [7.4, -6.2], [8.8, -6.0], [10.2, -6.0], [11.6, -6.0], [13.0, -6.0], [14.4, -6.3],
+            [7.4, -7.8], [7.4, -9.4], [7.6, -11.0], [8.9, -11.8]
+          ];
+          pts.forEach(p => spots.push({ x: p[0], z: p[1], lookX: centerX, lookZ: centerZ }));
+        } else if (roomIdx === 1) { // Room 2 (z in [-4.5, +4.5], table at 11.4, 0.0)
+          const pts = [
+            [7.4, 2.8], [8.8, 3.0], [10.2, 3.0], [11.6, 3.0], [13.0, 3.0], [14.4, 2.7],
+            [7.4, 1.2], [7.4, -0.4], [7.6, -2.0], [8.9, -2.8]
+          ];
+          pts.forEach(p => spots.push({ x: p[0], z: p[1], lookX: centerX, lookZ: centerZ }));
+        } else { // Room 3 (z in [+4.5, +13.5], table at 11.6, 9.0, robot at 11.8, 10.9)
+          const pts = [
+            [7.4, 6.2], [8.8, 6.0], [10.2, 6.0], [11.6, 6.0], [13.0, 6.1],
+            [7.4, 7.7], [7.4, 9.2], [7.4, 10.7], [8.4, 11.8], [9.6, 12.1]
+          ];
+          pts.forEach(p => spots.push({ x: p[0], z: p[1], lookX: centerX, lookZ: centerZ }));
+        }
+        return spots;
+      }
+
+      const roomSpots = [
+        buildRoomObservationSpots(11.4, -9.0, 0),
+        buildRoomObservationSpots(11.4, 0.0, 1),
+        buildRoomObservationSpots(11.6, 9.2, 2)
+      ];
+
+      // Build 30 Participants & Deterministic Multi-Phase Waypoint Schedules
+      // Normalized timeline t in [0, 1]:
+      //   0.00 - 0.16 : Seated in Main Room (briefing)
+      //   0.16 - 0.40 : Stand up & line up into 3 neat lines of 10 in Main Room
+      //   0.40 - 0.46 : Pause briefly in 3x10 formation so the 3 groups are unmistakably clear
+      //   0.46 - 0.84 : Exit Main Room -> Corridor -> Branch into Separate Rooms
+      //   0.84 - 1.00 : Observe demonstrations in Rooms 1, 2, 3
+      const participants = [];
+      const groupCounters = [0, 0, 0];
+
+      seats.forEach((seat, idx) => {
+        const g = seat.group;
+        const orderInGroup = groupCounters[g]++; // 0..9 (0 = front of line, 9 = back of line)
+        const person = createPerson(g, idx);
+
+        // Queue spot in Main Room (front of line at x = -3.0, spacing 0.78m)
+        const queueZ = g === 0 ? -2.2 : (g === 1 ? 0.0 : 2.2);
+        const queueX = -3.0 - orderInGroup * 0.78;
+
+        // Corridor & Room Entry waypoints
+        const roomDoorZ = g === 0 ? -9.0 : (g === 1 ? 0.0 : 9.0);
+        const corrX = g === 0 ? 0.2 : (g === 1 ? 1.4 : 0.2);
+        const finalSpot = roomSpots[g][orderInGroup];
+
+        // Stagger stand-up slightly by row so movement looks organic
+        const standStart = 0.15 + orderInGroup * 0.007;
+        const queueArrive = 0.34 + orderInGroup * 0.006;
+
+        // Stagger march-out smoothly from front of line (order 0) to back (order 9)
+        const marchStart = 0.45 + orderInGroup * 0.014;
+        const marchDuration = 0.28; // total time from queue to room observation spot
+
+        // Path 1: Seat -> Queue (step out into aisle, then walk to queue spot)
+        const aisleX = seat.x + 0.75;
+        const pathToQueue = [
+          new THREE.Vector3(seat.x, 0.05, seat.z),
+          new THREE.Vector3(aisleX, 0.05, seat.z),
+          new THREE.Vector3(Math.min(queueX, -9.8), 0.05, queueZ),
+          new THREE.Vector3(queueX, 0.05, queueZ)
+        ];
+
+        // Path 2: Queue -> Main Door -> Corridor -> Room Door -> Final Spot
+        const pathToRoom = [
+          new THREE.Vector3(queueX, 0.05, queueZ),
+          new THREE.Vector3(-2.0, 0.05, queueZ),
+          new THREE.Vector3(corrX, 0.05, queueZ),
+          new THREE.Vector3(corrX, 0.05, roomDoorZ),
+          new THREE.Vector3(5.4, 0.05, roomDoorZ),
+          new THREE.Vector3(finalSpot.x, 0.05, finalSpot.z)
+        ];
+
+        function precomputePolyline(pts) {
+          const cumLen = [0];
+          let total = 0;
+          for (let i = 1; i < pts.length; i++) {
+            total += pts[i].distanceTo(pts[i - 1]);
+            cumLen.push(total);
+          }
+          return { pts, cumLen, total };
+        }
+
+        participants.push({
+          ...person,
+          seat,
+          orderInGroup,
+          standStart,
+          queueArrive,
+          marchStart,
+          marchEnd: marchStart + marchDuration,
+          polyQueue: precomputePolyline(pathToQueue),
+          polyRoom: precomputePolyline(pathToRoom),
+          finalSpot,
+          phaseOffset: idx * 0.73
+        });
+      });
+
+      function samplePolyline(poly, u) {
+        const clamped = Math.max(0, Math.min(1, u));
+        const targetDist = clamped * poly.total;
+        for (let i = 1; i < poly.pts.length; i++) {
+          if (targetDist <= poly.cumLen[i] || i === poly.pts.length - 1) {
+            const segLen = Math.max(0.0001, poly.cumLen[i] - poly.cumLen[i - 1]);
+            const alpha = (targetDist - poly.cumLen[i - 1]) / segLen;
+            const pos = new THREE.Vector3().lerpVectors(poly.pts[i - 1], poly.pts[i], alpha);
+            const dir = new THREE.Vector3().subVectors(poly.pts[i], poly.pts[i - 1]);
+            return { pos, dir };
+          }
+        }
+        return { pos: poly.pts[0].clone(), dir: new THREE.Vector3(1, 0, 0) };
+      }
+
+      // =========================================================================
+      // 7. FLOATING 3D LABELS
+      // =========================================================================
+      const labelsLayer = document.getElementById('labels-layer');
+      const labelDefs = [
+        { text: 'Main Workshop Room', sub: '30 Seated Participants', pos: new THREE.Vector3(-12.5, 3.6, -9.8), cls: '' },
+        { text: 'Central Corridor', sub: '3-Group Flow (10 each)', pos: new THREE.Vector3(1.0, 3.5, -12.6), cls: '' },
+        { text: 'Room 1: HIFU', sub: 'Breast Fibroadenoma', pos: new THREE.Vector3(10.5, 3.6, -13.1), cls: 'room1' },
+        { text: 'Room 2: Cryotherapy', sub: 'Breast Cancer Ablation', pos: new THREE.Vector3(10.5, 3.6, -4.1), cls: 'room2' },
+        { text: 'Room 3: da Vinci Xi', sub: 'Robotic Breast Surgery', pos: new THREE.Vector3(10.5, 3.6, 13.1), cls: 'room3' },
+
+        // Equipment callouts
+        { text: 'HIFU Machine', sub: '', pos: new THREE.Vector3(11.6, 2.35, -10.6), cls: 'equip room1' },
+        { text: 'Dummy Model', sub: '', pos: new THREE.Vector3(11.4, 1.55, -8.5), cls: 'equip room1' },
+        { text: 'USG Machine', sub: '', pos: new THREE.Vector3(13.8, 2.1, -10.3), cls: 'equip room1' },
+
+        { text: 'Cryotherapy Machine', sub: '', pos: new THREE.Vector3(11.5, 2.15, -1.6), cls: 'equip room2' },
+        { text: 'Dummy Model', sub: '', pos: new THREE.Vector3(11.4, 1.55, 0.5), cls: 'equip room2' },
+        { text: 'USG Machine', sub: '', pos: new THREE.Vector3(13.8, 2.1, -1.3), cls: 'equip room2' },
+
+        { text: 'da Vinci Xi Robot', sub: '', pos: new THREE.Vector3(11.8, 2.85, 10.6), cls: 'equip room3' },
+        { text: 'Dummy Model', sub: '', pos: new THREE.Vector3(11.6, 1.55, 8.6), cls: 'equip room3' },
+        { text: 'Surgeon Console', sub: '', pos: new THREE.Vector3(15.1, 2.05, 6.7), cls: 'equip room3' }
+      ];
+
+      const labelEls = labelDefs.map(def => {
+        const el = document.createElement('div');
+        el.className = 'label-3d ' + def.cls;
+        el.innerHTML = def.text + (def.sub ? '<span class="sub">' + def.sub + '</span>' : '');
+        labelsLayer.appendChild(el);
+        return { el, pos: def.pos };
+      });
+
+      let showLabels = true;
+      function updateLabels() {
+        if (!showLabels) {
+          labelsLayer.style.display = 'none';
+          return;
+        }
+        labelsLayer.style.display = 'block';
+        const w = window.innerWidth, h = window.innerHeight;
+        labelEls.forEach(item => {
+          const v = item.pos.clone().project(camera);
+          if (v.z > 1) {
+            item.el.style.opacity = '0';
+          } else {
+            item.el.style.opacity = '1';
+            item.el.style.left = ((v.x * 0.5 + 0.5) * w) + 'px';
+            item.el.style.top = ((-v.y * 0.5 + 0.5) * h) + 'px';
+          }
+        });
+      }
+
+      // =========================================================================
+      // 8. CAMERA PRESETS & DIRECTOR MODE
+      // =========================================================================
+      const CAM_PRESETS = {
+        overview: { pos: new THREE.Vector3(-4, 30, 32), target: new THREE.Vector3(-1, 0.8, 0) },
+        main:     { pos: new THREE.Vector3(-2.5, 14, 17), target: new THREE.Vector3(-12.5, 1.0, 0) },
+        corridor: { pos: new THREE.Vector3(-8, 17, 19), target: new THREE.Vector3(2.5, 1.0, 0) },
+        room1:    { pos: new THREE.Vector3(5.5, 7.8, -1.8), target: new THREE.Vector3(11.4, 1.1, -9.2) },
+        room2:    { pos: new THREE.Vector3(5.5, 7.8, 7.2), target: new THREE.Vector3(11.4, 1.1, -0.2) },
+        room3:    { pos: new THREE.Vector3(5.5, 8.2, 2.2), target: new THREE.Vector3(11.8, 1.2, 9.2) }
+      };
+
+      let camMode = 'director';
+      let desiredCamPos = CAM_PRESETS.main.pos.clone();
+      let desiredTarget = CAM_PRESETS.main.target.clone();
+      let userDragging = false;
+
+      controls.addEventListener('start', () => {
+        userDragging = true;
+        if (camMode === 'director') {
+          setCameraMode('overview', false);
+        }
+      });
+      controls.addEventListener('end', () => { userDragging = false; });
+
+      function setCameraMode(mode, snap = true) {
+        camMode = mode;
+        document.querySelectorAll('.cam-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.cam === mode);
+        });
+        if (snap && CAM_PRESETS[mode]) {
+          desiredCamPos.copy(CAM_PRESETS[mode].pos);
+          desiredTarget.copy(CAM_PRESETS[mode].target);
+        }
+      }
+
+      function updateDirectorCamera(t) {
+        if (t < 0.17) {
+          desiredCamPos.set(-3.5, 13.5, 16.5);
+          desiredTarget.set(-13.5, 1.1, 0);
+        } else if (t < 0.45) {
+          desiredCamPos.set(-1.0, 16.5, 18.0);
+          desiredTarget.set(-8.0, 1.0, 0);
+        } else if (t < 0.72) {
+          desiredCamPos.set(-5.0, 22.0, 24.0);
+          desiredTarget.set(2.5, 1.0, 0);
+        } else if (t < 0.82) {
+          desiredCamPos.copy(CAM_PRESETS.room1.pos);
+          desiredTarget.copy(CAM_PRESETS.room1.target);
+        } else if (t < 0.91) {
+          desiredCamPos.copy(CAM_PRESETS.room2.pos);
+          desiredTarget.copy(CAM_PRESETS.room2.target);
+        } else {
+          desiredCamPos.copy(CAM_PRESETS.room3.pos);
+          desiredTarget.copy(CAM_PRESETS.room3.target);
+        }
+      }
+
+      // =========================================================================
+      // 9. PLAYBACK STATE & UI WIRING
+      // =========================================================================
+      let playing = true;
+      let progress = 0; // 0..1
+      let speed = 1.0;
+      const CYCLE_SECONDS = 34; // Full workshop animation cycle at 1x
+
+      const btnPlay = document.getElementById('btn-play');
+      const btnReset = document.getElementById('btn-reset');
+      const btnLabels = document.getElementById('btn-labels');
+      const timeline = document.getElementById('timeline');
+      const phaseText = document.getElementById('phase-text');
+      const cntMain = document.getElementById('cnt-main');
+      const cntCorr = document.getElementById('cnt-corr');
+      const cntR1 = document.getElementById('cnt-r1');
+      const cntR2 = document.getElementById('cnt-r2');
+      const cntR3 = document.getElementById('cnt-r3');
+
+      btnPlay.addEventListener('click', () => {
+        playing = !playing;
+        btnPlay.textContent = playing ? '⏸ Pause' : '▶ Play';
+      });
+      btnReset.addEventListener('click', () => {
+        progress = 0;
+        timeline.value = 0;
+        playing = true;
+        btnPlay.textContent = '⏸ Pause';
+      });
+      btnLabels.addEventListener('click', () => {
+        showLabels = !showLabels;
+        btnLabels.textContent = '🏷 Labels: ' + (showLabels ? 'On' : 'Off');
+      });
+      timeline.addEventListener('input', () => {
+        progress = Number(timeline.value) / 1000;
+      });
+      document.querySelectorAll('.phase-markers span').forEach(sp => {
+        sp.addEventListener('click', () => {
+          progress = parseFloat(sp.dataset.jump);
+          timeline.value = Math.round(progress * 1000);
+        });
+      });
+      document.querySelectorAll('.speed-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          speed = parseFloat(b.dataset.speed);
+          document.querySelectorAll('.speed-btn').forEach(x => x.classList.toggle('active', x === b));
+        });
+      });
+      document.querySelectorAll('.cam-btn').forEach(b => {
+        b.addEventListener('click', () => setCameraMode(b.dataset.cam, true));
+      });
+
+      // =========================================================================
+      // 10. ANIMATION LOOP
+      // =========================================================================
+      let lastTime = performance.now();
+      let elapsed = 0;
+
+      function updateParticipants(t, clockSec) {
+        let inMain = 0, inCorr = 0, inR1 = 0, inR2 = 0, inR3 = 0;
+
+        participants.forEach(p => {
+          let isSeated = false;
+          let isWalking = false;
+          let pos, yaw;
+
+          if (t < p.standStart) {
+            // Phase 1: Seated in Main Room facing podium (-x)
+            isSeated = true;
+            pos = new THREE.Vector3(p.seat.x, 0.05, p.seat.z);
+            yaw = -Math.PI / 2;
+          } else if (t < p.queueArrive) {
+            // Phase 2: Standing up & walking to 3x10 queue in Main Room
+            isWalking = true;
+            const u = (t - p.standStart) / (p.queueArrive - p.standStart);
+            const res = samplePolyline(p.polyQueue, u);
+            pos = res.pos;
+            yaw = Math.atan2(res.dir.x, res.dir.z);
+          } else if (t < p.marchStart) {
+            // Holding neat 3x10 queue formation facing corridor (+x)
+            const lastPt = p.polyQueue.pts[p.polyQueue.pts.length - 1];
+            pos = lastPt.clone();
+            yaw = Math.PI / 2;
+          } else if (t < p.marchEnd) {
+            // Phase 3: Marching out through Main Door -> Corridor -> Assigned Room
+            isWalking = true;
+            const u = (t - p.marchStart) / (p.marchEnd - p.marchStart);
+            const res = samplePolyline(p.polyRoom, u);
+            pos = res.pos;
+            yaw = Math.atan2(res.dir.x, res.dir.z);
+          } else {
+            // Phase 4: Standing in observation arc inside assigned room
+            pos = new THREE.Vector3(p.finalSpot.x, 0.05, p.finalSpot.z);
+            yaw = Math.atan2(p.finalSpot.lookX - pos.x, p.finalSpot.lookZ - pos.z);
+          }
+
+          // Count room occupancy
+          if (pos.x < -2.0) inMain++;
+          else if (pos.x < 4.0) inCorr++;
+          else if (pos.z < -4.5) inR1++;
+          else if (pos.z < 4.5) inR2++;
+          else inR3++;
+
+          p.root.position.copy(pos);
+          p.root.rotation.y = yaw;
+
+          if (isSeated) {
+            p.body.position.y = -0.26;
+            p.legL.rotation.x = -1.25;
+            p.legR.rotation.x = -1.25;
+            p.armL.rotation.x = -0.45;
+            p.armR.rotation.x = -0.45;
+          } else if (isWalking) {
+            const stride = Math.sin(clockSec * 9.5 + p.phaseOffset);
+            p.body.position.y = Math.abs(stride) * 0.05;
+            p.legL.rotation.x = stride * 0.55;
+            p.legR.rotation.x = -stride * 0.55;
+            p.armL.rotation.x = -stride * 0.42;
+            p.armR.rotation.x = stride * 0.42;
+          } else {
+            // Standing idle with subtle breathing
+            p.body.position.y = Math.sin(clockSec * 2.2 + p.phaseOffset) * 0.012;
+            p.legL.rotation.x = 0;
+            p.legR.rotation.x = 0;
+            p.armL.rotation.x = 0;
+            p.armR.rotation.x = 0;
+          }
+        });
+
+        cntMain.textContent = inMain + ' / 30';
+        cntCorr.textContent = String(inCorr);
+        cntR1.textContent = inR1 + ' / 10';
+        cntR2.textContent = inR2 + ' / 10';
+        cntR3.textContent = inR3 + ' / 10';
+
+        if (t < 0.16) {
+          phaseText.textContent = 'Phase 1: Main Room Briefing (30 Participants Seated)';
+        } else if (t < 0.45) {
+          phaseText.textContent = 'Phase 2: Lining Up into 3 Groups of 10 (Blue, Teal, Purple)';
+        } else if (t < 0.80) {
+          phaseText.textContent = 'Phase 3: Exiting Main Room & Walking via Corridor to 3 Rooms';
+        } else {
+          phaseText.textContent = 'Phase 4: Hands-On Stations (HIFU · Cryotherapy · da Vinci Xi)';
+        }
+      }
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        elapsed += dt;
+
+        if (playing) {
+          progress += (dt * speed) / CYCLE_SECONDS;
+          if (progress > 1) progress = 0;
+          timeline.value = Math.round(progress * 1000);
+        }
+
+        // Update 30 participants & instructor gesture
+        updateParticipants(progress, elapsed);
+        instructor.armR.rotation.x = -0.6 + Math.sin(elapsed * 2.8) * 0.25;
+
+        // Animate Clinical Equipment
+        updateUsgScreen(elapsed);
+        hifuConeMat.opacity = 0.28 + Math.sin(elapsed * 5.0) * 0.16;
+        const iceScale = 0.88 + Math.sin(elapsed * 2.5) * 0.18;
+        iceBall.scale.set(iceScale, iceScale, iceScale);
+        dvArms.forEach(a => {
+          a.root.rotation.x = Math.sin(elapsed * 1.4 + a.idx * 1.2) * 0.06;
+          a.root.rotation.z = Math.cos(elapsed * 1.1 + a.idx) * 0.04;
+        });
+
+        // Camera smooth follow
+        if (camMode === 'director') {
+          updateDirectorCamera(progress);
+        }
+        if (!userDragging && (camMode === 'director' || CAM_PRESETS[camMode])) {
+          camera.position.lerp(desiredCamPos, 0.045);
+          controls.target.lerp(desiredTarget, 0.06);
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+        updateLabels();
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
